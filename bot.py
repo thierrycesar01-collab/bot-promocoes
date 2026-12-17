@@ -16,7 +16,7 @@ TG_TOKEN = os.environ["TELEGRAM_TOKEN"]
 TG_CHAT = os.environ["TELEGRAM_CHAT_ID"]
 ML_ID = os.environ.get("ML_CLIENT_ID", "")
 ML_SECRET = os.environ.get("ML_CLIENT_SECRET", "")
-AFILIADO = os.environ.get("ML_AFILIADO_TAG", "")
+AFILIADO = os.environ.get("ML_AFILIADO_TAG", "").replace("&", "&amp;")
 ARQ = "enviados.json"
 
 
