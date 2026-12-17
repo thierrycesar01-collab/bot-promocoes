@@ -1,0 +1,30 @@
+name: Promocoes Mercado Livre
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Criar bot.py
+        run: |
+          cat > bot.py <<'PYEOF'
+          import json
+          import os
+          import time
+          import urllib.parse
+          import urllib.request
+
+          PALAVRAS = [
+              "iphone", "samsung galaxy", "air fryer", "notebook", "smart tv",
+              "fone blu
