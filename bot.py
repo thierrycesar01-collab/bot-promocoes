@@ -136,6 +136,9 @@ def main():
             tg("sendMessage", chat_id=quem, text="✅ Postado no canal!")
         else:
             tg("sendMessage", chat_id=quem, text="❌ Não consegui postar. Confira se o bot é administrador do canal.")
+    if resp["result"]:
+        # avisa o Telegram que ja foram lidas, para nenhuma execucao repetir
+        tg("getUpdates", offset=offset, limit=1, timeout=0)
     if offset:
         with open(ARQ_OFFSET, "w") as f:
             f.write(offset)
