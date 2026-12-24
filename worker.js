@@ -4,6 +4,8 @@ const AJUDA =
   "Pode mandar vários links na mesma mensagem, um por linha.\n\n" +
   "Se quiser escrever você mesmo, mande assim (pode anexar a foto):\n\n" +
   "Nome do produto\n299,90\n189,90\nhttps://meli.la/xxxx";
+const CANAL = "@novidadesepro";
+const DONO = "5562617836";
 const LINK_TESTE = "https://meli.la/2U5JWiH";
 
 const token = (env) => (env.TELEGRAM_TOKEN || "").trim().replace(/^bot/, "");
@@ -103,7 +105,7 @@ async function processar(msg, env) {
   if (!msg || msg.chat?.type !== "private") return;
   const quem = String(msg.chat.id);
   const falar = (text) => tg(env, "sendMessage", { chat_id: quem, text });
-  if (quem !== String(env.DONO)) return falar("Este bot é privado.");
+  if (quem !== DONO) return falar("Este bot é privado.");
   const texto = msg.caption || msg.text || "";
   if (texto.trim().startsWith("/")) return falar(AJUDA);
 
@@ -123,8 +125,8 @@ async function processar(msg, env) {
   if (!posts.length && !falhas.length) return falar("Não entendi. " + AJUDA);
   for (const post of posts) {
     const r = msg.photo
-      ? await tg(env, "sendPhoto", { chat_id: env.TELEGRAM_CHAT_ID, photo: msg.photo.at(-1).file_id, caption: post, parse_mode: "HTML" })
-      : await tg(env, "sendMessage", { chat_id: env.TELEGRAM_CHAT_ID, text: post, parse_mode: "HTML" });
+      ? await tg(env, "sendPhoto", { chat_id: CANAL, photo: msg.photo.at(-1).file_id, caption: post, parse_mode: "HTML" })
+      : await tg(env, "sendMessage", { chat_id: CANAL, text: post, parse_mode: "HTML" });
     await falar(r.ok ? "✅ Postado no canal!" : "❌ Não consegui postar. Confira se o bot é administrador do canal.");
   }
 }
