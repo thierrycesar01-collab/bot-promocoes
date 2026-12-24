@@ -6,6 +6,7 @@ import urllib.parse
 import urllib.request
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
+TOKEN = TOKEN.strip().removeprefix("bot")
 CANAL = os.environ["TELEGRAM_CHAT_ID"]
 AFILIADO = os.environ.get("ML_AFILIADO_TAG", "")
 API = "https://api.telegram.org/bot" + TOKEN + "/"
