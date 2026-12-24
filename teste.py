@@ -1,43 +1,16 @@
-import os, json, urllib.request, urllib.parse, urllib.error
-
-
-def req(url, data=None, h=None):
-    r = urllib.request.Request(url, data=data, headers=h or {})
-    r.add_header("User-Agent", "Mozilla/5.0")
-    try:
-        with urllib.request.urlopen(r, timeout=30) as x:
-            return x.status, x.read().decode()
-    except urllib.error.HTTPError as e:
-        return e.code, e.read().decode()
-
-
-body = urllib.parse.urlencode({
-    "grant_type": "client_credentials",
-    "client_id": os.environ["ML_CLIENT_ID"],
-    "client_secret": os.environ["ML_CLIENT_SECRET"],
-}).encode()
-s, t = req("https://api.mercadolibre.com/oauth/token", body, {"Content-Type": "application/x-www-form-urlencoded"})
-print("TOKEN", s)
-tok = json.loads(t).get("access_token", "") if s == 200 else ""
-H = {"Authorization": "Bearer " + tok} if tok else {}
-
-s, t = req("https://api.mercadolibre.com/highlights/MLB/category/MLB1000", h=H)
-ids = [x["id"] for x in json.loads(t).get("content", []) if x.get("type") == "PRODUCT"][:4]
-print("IDS", ids)
-item_id = ""
-for pid in ids:
-    s, t = req("https://api.mercadolibre.com/products/" + pid, h=H)
-    p = json.loads(t)
-    print("=====", pid, s, p.get("name"))
-    print("PERMALINK", p.get("permalink"))
-    print("WINNER", json.dumps(p.get("buy_box_winner"))[:900])
-    w = p.get("buy_box_winner") or {}
-    if w.get("item_id") and not item_id:
-        item_id = w["item_id"]
-if item_id:
-    s, t = req("https://api.mercadolibre.com/items/" + item_id, h=H)
-    print("===== item", s, t[:500])
-    s, t = req("https://api.mercadolibre.com/items?ids=" + item_id, h=H)
-    print("===== items_multi", s, t[:500])
-    s, t = req("https://api.mercadolibre.com/items/" + item_id + "/prices", h=H)
-    print("===== prices", s, t[:500])
+import re, urllib.request, urllib.error, http.cookiejar
+UAS={"chrome":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36","simples":"bot-promocoes/1.0"}
+for link in ["https://meli.la/2U5JWiH","https://meli.la/1A5P84m"]:
+    for n,ua in UAS.items():
+        op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        op.addheaders=[("User-Agent",ua),("Accept-Language","pt-BR,pt;q=0.9"),("Accept","text/html")]
+        try:
+            r=op.open(link,timeout=30); st,u,h=r.status,r.url,r.read().decode("utf8","replace")
+        except urllib.error.HTTPError as e: st,u,h=e.code,e.url,e.read().decode("utf8","replace")
+        except Exception as e: print("##",n,link,repr(e)); continue
+        print("##",n,link,st,u[:200],len(h))
+        for m in re.findall(r'<meta[^>]+(?:og:|twitter:)[^>]+>',h)[:12]: print("  M",m[:300])
+        print("  T",re.findall(r"<title.*?</title>",h,re.S)[:1])
+        for k in ['"current_price"','"previous_price"','andes-money-amount__fraction','"price"']:
+            ps=[m.start() for m in re.finditer(re.escape(k),h)]
+            print("  K",k,len(ps),[h[p:p+140].replace("\n"," ") for p in ps[:3]])
