@@ -98,7 +98,11 @@ def main():
     dados = {"timeout": 0}
     if offset:
         dados["offset"] = offset
+    eu = tg("getMe")
+    print("Bot:", eu.get("result", {}).get("username"))
+    dados["allowed_updates"] = '["message"]'
     resp = tg("getUpdates", **dados)
+    print("Mensagens na fila:", len(resp.get("result", [])))
     if not resp.get("ok"):
         print("Nao consegui ler as mensagens do bot.")
         return
