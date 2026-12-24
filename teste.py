@@ -21,32 +21,23 @@ print("TOKEN", s)
 tok = json.loads(t).get("access_token", "") if s == 200 else ""
 H = {"Authorization": "Bearer " + tok} if tok else {}
 
-
-def show(nome, url):
-    s, t = req(url, h=H)
-    print("=====", nome, s)
-    print(t[:700])
-    return s, t
-
-
-show("busca", "https://api.mercadolibre.com/sites/MLB/search?q=air%20fryer&limit=3")
-s, t = show("catalogo", "https://api.mercadolibre.com/products/search?status=active&site_id=MLB&q=air%20fryer&limit=3")
-pid = ""
-if s == 200:
-    r = json.loads(t).get("results", [])
-    if r:
-        pid = r[0]["id"]
-if pid:
-    show("produto", "https://api.mercadolibre.com/products/" + pid)
-    show("itens_produto", "https://api.mercadolibre.com/products/" + pid + "/items?limit=3")
-s, t = show("mais_vendidos", "https://api.mercadolibre.com/highlights/MLB/category/MLB1000")
-iid = ""
-if s == 200:
-    c = json.loads(t).get("content", [])
-    print("CONTENT", c[:5])
-    for x in c:
-        if x.get("type") == "ITEM":
-            iid = x["id"]
-            break
-if iid:
-    show("item", "https://api.mercadolibre.com/items/" + iid)
+s, t = req("https://api.mercadolibre.com/highlights/MLB/category/MLB1000", h=H)
+ids = [x["id"] for x in json.loads(t).get("content", []) if x.get("type") == "PRODUCT"][:4]
+print("IDS", ids)
+item_id = ""
+for pid in ids:
+    s, t = req("https://api.mercadolibre.com/products/" + pid, h=H)
+    p = json.loads(t)
+    print("=====", pid, s, p.get("name"))
+    print("PERMALINK", p.get("permalink"))
+    print("WINNER", json.dumps(p.get("buy_box_winner"))[:900])
+    w = p.get("buy_box_winner") or {}
+    if w.get("item_id") and not item_id:
+        item_id = w["item_id"]
+if item_id:
+    s, t = req("https://api.mercadolibre.com/items/" + item_id, h=H)
+    print("===== item", s, t[:500])
+    s, t = req("https://api.mercadolibre.com/items?ids=" + item_id, h=H)
+    print("===== items_multi", s, t[:500])
+    s, t = req("https://api.mercadolibre.com/items/" + item_id + "/prices", h=H)
+    print("===== prices", s, t[:500])
