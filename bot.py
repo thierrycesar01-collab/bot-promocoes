@@ -1,3 +1,4 @@
+import html
 import json
 import os
 import re
@@ -14,12 +15,14 @@ ARQ_OFFSET = "offset.txt"
 ARQ_DONO = "dono.txt"
 
 AJUDA = (
-    "Me mande a oferta assim (pode anexar a foto do produto):\n\n"
+    "Me mande só o link da oferta que eu busco o nome e o preço:\n\n"
+    "https://meli.la/xxxx\n\n"
+    "Pode mandar vários links na mesma mensagem, um por linha.\n\n"
+    "Se quiser escrever você mesmo, mande assim (pode anexar a foto):\n\n"
     "Nome do produto\n"
     "299,90\n"
     "189,90\n"
-    "https://meli.la/xxxx\n\n"
-    "Linha 1: nome. Depois o preço antigo e o preço novo. Por último o link."
+    "https://meli.la/xxxx"
 )
 
 
@@ -82,7 +85,7 @@ def montar(texto):
         link += ("&" if "?" in link else "?") + AFILIADO
     partes = [f"🔥 <b>{esc(titulo)}</b>", ""]
     if len(precos) >= 2 and precos[0] > precos[1]:
-        desc = round((1 - precos[1] / precos[0]) * 100)
+        desc = int((1 - precos[1] / precos[0]) * 100 + 1e-6)
         partes.append(f"De <s>R$ {brl(precos[0])}</s>")
         partes.append(f"Por <b>R$ {brl(precos[1])}</b> (-{desc}%)")
     elif precos:
@@ -90,6 +93,54 @@ def montar(texto):
     partes.append("")
     partes.append(f"👉 <a href=\"{esc(link)}\">Ver oferta</a>")
     return "\n".join(partes)
+
+
+def buscar(link):
+    """Abre o link do Mercado Livre e devolve o texto da oferta, ou None."""
+    host = (urllib.parse.urlparse(link).hostname or "").lower()
+    if host != "meli.la" and not ("." + host).endswith((".mercadolivre.com.br", ".mercadolivre.com")):
+        return None
+    req = urllib.request.Request(link, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+        "Accept-Language": "pt-BR,pt;q=0.9",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            pagina = r.read().decode("utf-8", "replace")
+    except Exception as e:
+        print("Erro ao abrir o link:", e)
+        return None
+    m = re.search(r'<meta property="og:title" content="([^"]*)"', pagina)
+    m = m and re.fullmatch(r"(.+?) - R\$\s*([0-9.,]+)", html.unescape(m.group(1)).strip())
+    novo = preco(m.group(2)) if m else None
+    if not novo:
+        print("Nao achei nome e preco na pagina.")
+        return None
+    linhas = [m.group(1).strip()]
+    # o primeiro preco da pagina e o do produto; so usa o antigo se o atual bater
+    p = re.search(r'(?:"previous_price":\{"value":([0-9.]+)[^{}]*\},)?"current_price":\{"value":([0-9.]+)', pagina)
+    if p and p.group(1) and abs(float(p.group(2)) - novo) < 0.01:
+        linhas.append(brl(float(p.group(1))))
+    linhas += [brl(novo), link]
+    return "\n".join(linhas)
+
+
+def montar_posts(texto):
+    """Devolve (posts, links que falharam)."""
+    if any(preco(li) is not None for li in texto.splitlines() if li.strip()):
+        post = montar(texto)
+        return ([post] if post else []), []
+    links = list(dict.fromkeys(re.findall(r"https?://(?:(?!https?://)\S)+", texto)))
+    posts, falhas = [], []
+    for link in links:
+        oferta = buscar(link)
+        post = montar(oferta) if oferta else None
+        if post:
+            posts.append(post)
+        else:
+            falhas.append(link)
+    return posts, falhas
 
 
 def main():
@@ -123,19 +174,22 @@ def main():
         if texto.strip().startswith("/"):
             tg("sendMessage", chat_id=quem, text=AJUDA)
             continue
-        post = montar(texto)
-        if not post:
+        posts, falhas = montar_posts(texto)
+        for link in falhas:
+            tg("sendMessage", chat_id=quem, text="❌ Não consegui ler o preço deste link:\n" + link
+               + "\n\nMande nome, preço antigo, preço novo e link, um por linha.")
+        if not posts and not falhas:
             tg("sendMessage", chat_id=quem, text="Não entendi. " + AJUDA)
-            continue
-        if msg.get("photo"):
-            r = tg("sendPhoto", chat_id=CANAL, photo=msg["photo"][-1]["file_id"], caption=post, parse_mode="HTML")
-        else:
-            r = tg("sendMessage", chat_id=CANAL, text=post, parse_mode="HTML")
-        if r.get("ok"):
-            n += 1
-            tg("sendMessage", chat_id=quem, text="✅ Postado no canal!")
-        else:
-            tg("sendMessage", chat_id=quem, text="❌ Não consegui postar. Confira se o bot é administrador do canal.")
+        for post in posts:
+            if msg.get("photo"):
+                r = tg("sendPhoto", chat_id=CANAL, photo=msg["photo"][-1]["file_id"], caption=post, parse_mode="HTML")
+            else:
+                r = tg("sendMessage", chat_id=CANAL, text=post, parse_mode="HTML")
+            if r.get("ok"):
+                n += 1
+                tg("sendMessage", chat_id=quem, text="✅ Postado no canal!")
+            else:
+                tg("sendMessage", chat_id=quem, text="❌ Não consegui postar. Confira se o bot é administrador do canal.")
     if resp["result"]:
         # avisa o Telegram que ja foram lidas, para nenhuma execucao repetir
         tg("getUpdates", offset=offset, limit=1, timeout=0)
