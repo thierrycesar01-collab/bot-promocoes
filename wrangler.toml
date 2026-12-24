@@ -1,0 +1,8 @@
+name = "bot-promocoes"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+keep_vars = true
+
+[vars]
+TELEGRAM_CHAT_ID = "@novidadesepro"
+DONO = "5562617836"
