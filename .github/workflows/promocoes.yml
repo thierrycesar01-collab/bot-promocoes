@@ -2,11 +2,14 @@ name: Promocoes Mercado Livre
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: bot
 
 jobs:
   rodar:
@@ -20,14 +23,13 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: "@novidadesepro"
-          ML_CLIENT_ID: ${{ secrets.ML_CLIENT_ID }}
-          ML_CLIENT_SECRET: ${{ secrets.ML_CLIENT_SECRET }}
           ML_AFILIADO_TAG: ${{ secrets.ML_AFILIADO_TAG }}
         run: python bot.py
-      - name: Salvar enviados
+      - name: Salvar estado
         run: |
           git config user.name "bot"
           git config user.email "bot@users.noreply.github.com"
-          git add enviados.json || true
-          git commit -m "atualiza enviados" || true
+          git add offset.txt || true
+          git add dono.txt || true
+          git commit -m "atualiza estado" || true
           git push || true
